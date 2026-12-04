@@ -209,6 +209,57 @@ CREATE TABLE IF NOT EXISTS stub_cook_bath (
   last_temp_c REAL,
   updated_at TEXT
 );
+
+-- silkreel-05：小箴（小箴转速）台账
+CREATE TABLE IF NOT EXISTS spindles (
+  id INTEGER PRIMARY KEY,
+  spindle_code TEXT NOT NULL UNIQUE,
+  shift_code TEXT NOT NULL,
+  lane TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT '在册',
+  operator TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+-- silkreel-05：小箴转速标定回执（标定章）。本班本列唯一，禁抄昨班章。
+CREATE TABLE IF NOT EXISTS spindle_calibrations (
+  id INTEGER PRIMARY KEY,
+  spindle_id INTEGER NOT NULL REFERENCES spindles(id),
+  shift_code TEXT NOT NULL,
+  lane TEXT NOT NULL,
+  measured_rpm REAL NOT NULL,
+  nominal_rpm REAL NOT NULL,
+  deviation_pct REAL NOT NULL,
+  sealed INTEGER NOT NULL DEFAULT 0,
+  seal_token TEXT NOT NULL DEFAULT '',
+  sealed_at TEXT NOT NULL DEFAULT '',
+  operator TEXT DEFAULT '',
+  created_at TEXT NOT NULL,
+  UNIQUE(shift_code, lane, spindle_id)
+);
+
+-- silkreel-05：络交班产。单一写路径：未标定一律影子匣（status='shadow'），
+-- 本班标定章落齐后原子升正（status='formal'）。正式栏升正前不落笔。
+CREATE TABLE IF NOT EXISTS spindle_yields (
+  id INTEGER PRIMARY KEY,
+  yield_code TEXT NOT NULL,
+  shift_code TEXT NOT NULL,
+  spindle_id INTEGER NOT NULL REFERENCES spindles(id),
+  lane TEXT NOT NULL,
+  skein_count INTEGER NOT NULL,
+  net_kg REAL NOT NULL,
+  status TEXT NOT NULL DEFAULT 'shadow',
+  is_shadow INTEGER NOT NULL DEFAULT 1,
+  is_formal INTEGER NOT NULL DEFAULT 0,
+  cal_id INTEGER REFERENCES spindle_calibrations(id),
+  cal_seal_token TEXT NOT NULL DEFAULT '',
+  source_shadow_id INTEGER UNIQUE,
+  reason TEXT NOT NULL DEFAULT '',
+  operator TEXT DEFAULT '',
+  recorded_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_spindle_yields_code ON spindle_yields(yield_code);
+CREATE INDEX IF NOT EXISTS idx_spindle_yields_status ON spindle_yields(status);
 """
 
 

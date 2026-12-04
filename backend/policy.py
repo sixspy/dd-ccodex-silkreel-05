@@ -8,6 +8,10 @@ class PolicyError(Exception):
     pass
 
 
+class LockConflict(PolicyError):
+    """争用面落败：锁被他岗持有，HTTP 映射 409。"""
+
+
 def assert_batch_locked(batch: dict) -> None:
     if not batch.get("locked"):
         raise PolicyError("茧批分拣未锁定，禁止开煮茧场次")

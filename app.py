@@ -23,6 +23,8 @@ from backend import (
     ship_flow,
     skein_flow,
     silk_rules,
+    spindle_cal_flow,
+    spindle_yield_flow,
     store,
 )
 
@@ -62,6 +64,8 @@ def actor_from(authorization: str | None, *, write: bool = False) -> dict:
 def map_err(exc: Exception) -> HTTPException:
     if isinstance(exc, LookupError):
         return HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, policy.LockConflict):
+        return HTTPException(status_code=409, detail=str(exc))
     if isinstance(exc, policy.PolicyError):
         return HTTPException(status_code=400, detail=str(exc))
     if isinstance(exc, PermissionError):
@@ -474,6 +478,138 @@ def api_ship(body: ShipBody, authorization: str | None = Header(default=None)):
             lot_id=body.lot_id,
             ship_kg=body.ship_kg,
             consignee=body.consignee,
+            actor=user["login_name"],
+        )
+    except Exception as e:
+        raise map_err(e) from e
+
+
+# ---------- silkreel-05：小箴转速标定与络交班产 ----------
+class SpindleBody(BaseModel):
+    spindle_code: str
+    shift_code: str
+    lane: str
+
+
+class CalibrationBody(BaseModel):
+    spindle_id: int
+    shift_code: str
+    lane: str
+    measured_rpm: float
+    nominal_rpm: float
+
+
+class SpindleYieldBody(BaseModel):
+    yield_code: str
+    shift_code: str
+    spindle_id: int
+    skein_count: int
+    net_kg: float
+
+
+class PromoteBody(BaseModel):
+    seal_shift_code: str
+    seal_lane: str
+
+
+@app.get("/api/spindles")
+def api_spindles(authorization: str | None = Header(default=None)):
+    actor_from(authorization)
+    return spindle_cal_flow.list_spindles(db())
+
+
+@app.post("/api/spindles")
+def api_open_spindle(
+    body: SpindleBody, authorization: str | None = Header(default=None)
+):
+    user = actor_from(authorization, write=True)
+    try:
+        return spindle_cal_flow.open_spindle(
+            db(),
+            spindle_code=body.spindle_code,
+            shift_code=body.shift_code,
+            lane=body.lane,
+            actor=user["login_name"],
+        )
+    except Exception as e:
+        raise map_err(e) from e
+
+
+@app.get("/api/spindle-calibrations")
+def api_calibrations(authorization: str | None = Header(default=None)):
+    actor_from(authorization)
+    return {"rows": spindle_cal_flow.list_calibrations(db())}
+
+
+@app.post("/api/spindle-calibrations")
+def api_calibrate(
+    body: CalibrationBody, authorization: str | None = Header(default=None)
+):
+    user = actor_from(authorization, write=True)
+    try:
+        return spindle_cal_flow.calibrate(
+            db(),
+            spindle_id=body.spindle_id,
+            shift_code=body.shift_code,
+            lane=body.lane,
+            measured_rpm=body.measured_rpm,
+            nominal_rpm=body.nominal_rpm,
+            actor=user["login_name"],
+        )
+    except Exception as e:
+        raise map_err(e) from e
+
+
+@app.get("/api/spindle-yields/formal")
+def api_formal_yields(authorization: str | None = Header(default=None)):
+    actor_from(authorization)
+    return {"rows": spindle_yield_flow.list_formal(db())}
+
+
+@app.get("/api/spindle-yields/shadow")
+def api_shadow_yields(authorization: str | None = Header(default=None)):
+    actor_from(authorization)
+    return {"rows": spindle_yield_flow.list_shadow(db())}
+
+
+@app.get("/api/spindle-yields/board")
+def api_yield_board(authorization: str | None = Header(default=None)):
+    actor_from(authorization)
+    return spindle_yield_flow.yield_board(db())
+
+
+@app.post("/api/spindle-yields")
+def api_record_yield(
+    body: SpindleYieldBody, authorization: str | None = Header(default=None)
+):
+    user = actor_from(authorization, write=True)
+    try:
+        return spindle_yield_flow.record_yield(
+            db(),
+            yield_code=body.yield_code,
+            shift_code=body.shift_code,
+            spindle_id=body.spindle_id,
+            skein_count=body.skein_count,
+            net_kg=body.net_kg,
+            actor=user["login_name"],
+        )
+    except Exception as e:
+        raise map_err(e) from e
+
+
+@app.post("/api/spindle-yields/{yield_id}/promote")
+def api_promote_yield(
+    yield_id: int,
+    body: PromoteBody,
+    authorization: str | None = Header(default=None),
+):
+    user = actor_from(authorization, write=True)
+    try:
+        return spindle_yield_flow.promote_shadow(
+            db(),
+            yield_id=yield_id,
+            seal_shift_code=body.seal_shift_code,
+            seal_lane=body.seal_lane,
             actor=user["login_name"],
         )
     except Exception as e:

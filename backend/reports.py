@@ -11,6 +11,8 @@ from backend import (
     bath_stub,
     ship_flow,
     skein_flow,
+    spindle_cal_flow,
+    spindle_yield_flow,
     store,
 )
 from backend.silk_rules import process_steps, warehouse_slots
@@ -54,6 +56,7 @@ def dashboard(conn) -> dict:
         "cohesion": cohesion_flow.check_board(conn),
         "skein": skein_flow.lot_board(conn),
         "ship": ship_flow.ship_board(conn),
+        "spindle_yield": spindle_yield_flow.yield_summary(conn),
         "pipeline": pipeline_health(conn),
         "stubs": {
             "denier_meter": denier_stub.read(conn),

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>小箴标定 · 缫丝质检室</title>
+  <link rel="stylesheet" href="/assets/app.css" />
+</head>
+<body data-page="spindle-cal">
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">小箴<em>转速标定</em></div>
+      <div><span id="userbar" class="muted"></span><button id="logout-btn" class="btn ghost" type="button">退出</button></div>
+    </div>
+    <nav class="hnav">
+      <a href="/index.html">总览</a>
+      <a href="/spindle_cal.html">小箴标定</a>
+      <a href="/spindle_yield.html">络交班产</a>
+      <a href="/bobbin.html">筒管页</a>
+      <a href="/cocoon.html">茧批分拣</a>
+      <a href="/stubs.html">外设空桩</a>
+    </nav>
+    <div id="stepbar" class="stepbar"></div>
+    <div id="page-err"></div>
+    <div class="grid two">
+      <div class="card">
+        <h2>登记小箴</h2>
+        <p class="muted">小箴只认本班标定，班次/列在册后不可借列标定。</p>
+        <form id="spindle-form" class="inline">
+          <label>小箴编号</label><input name="spindle_code" required />
+          <label>班次</label>
+          <select name="shift_code">
+            <option>甲班</option><option>乙班</option><option>丙班</option>
+            <option>丁班</option><option selected>戊班</option>
+          </select>
+          <label>缫丝列</label>
+          <select name="lane">
+            <option>甲列</option><option>乙列</option><option>丙列</option>
+            <option>丁列</option><option selected>戊列</option><option>己列</option>
+          </select>
+          <button class="btn" type="submit">登记在册</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>落本班转速标定章</h2>
+        <p class="muted">标定章未落，班产禁抬正式栏。同班同列并发抢「标定班产锁」，落败即拒。</p>
+        <form id="cal-form" class="inline">
+          <label>小箴 ID</label><input name="spindle_id" type="number" required />
+          <label>班次</label>
+          <select name="shift_code">
+            <option>甲班</option><option>乙班</option><option>丙班</option>
+            <option>丁班</option><option selected>戊班</option>
+          </select>
+          <label>缫丝列</label>
+          <select name="lane">
+            <option>甲列</option><option>乙列</option><option>丙列</option>
+            <option>丁列</option><option selected>戊列</option><option>己列</option>
+          </select>
+          <label>实测转速 rpm</label><input name="measured_rpm" type="number" step="0.1" required />
+          <label>标称转速 rpm</label><input name="nominal_rpm" type="number" step="0.1" value="130.0" required />
+          <button class="btn" type="submit">落标定章</button>
+        </form>
+      </div>
+    </div>
+    <div class="card"><h2>在册小箴</h2><div id="spindle-list"></div></div>
+    <div class="card"><h2>标定回执（只认本班）</h2><div id="cal-list"></div></div>
+  </div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>络交班产 · 缫丝质检室</title>
+  <link rel="stylesheet" href="/assets/app.css" />
+</head>
+<body data-page="spindle-yield">
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">络交<em>班产</em></div>
+      <div><span id="userbar" class="muted"></span><button id="logout-btn" class="btn ghost" type="button">退出</button></div>
+    </div>
+    <nav class="hnav">
+      <a href="/index.html">总览</a>
+      <a href="/spindle_cal.html">小箴标定</a>
+      <a href="/spindle_yield.html">络交班产</a>
+      <a href="/bobbin.html">筒管页</a>
+      <a href="/cocoon.html">茧批分拣</a>
+      <a href="/stubs.html">外设空桩</a>
+    </nav>
+    <div id="stepbar" class="stepbar"></div>
+    <div id="page-err"></div>
+    <div class="card">
+      <h2>记络交班产（单一写路径）</h2>
+      <p class="muted">
+        本班标定章已落 → 直接进正式栏；标定章未落 → 一律进影子班产匣，正式栏不落笔。
+        禁止把未标定刷成可记假绿。
+      </p>
+      <form id="yield-form" class="inline">
+        <label>班产编号</label><input name="yield_code" required />
+        <label>班次</label>
+        <select name="shift_code">
+          <option>甲班</option><option>乙班</option><option>丙班</option>
+          <option>丁班</option><option selected>戊班</option>
+        </select>
+        <label>小箴 ID</label><input name="spindle_id" type="number" required />
+        <label>丝绞数</label><input name="skein_count" type="number" min="1" required />
+        <label>净重 kg</label><input name="net_kg" type="number" step="0.1" min="0.1" required />
+        <button class="btn" type="submit">记班产</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>小箴标定口径（真实状态，禁止假绿）</h2>
+      <div id="board-list"></div>
+    </div>
+
+    <div class="grid two">
+      <div class="card">
+        <h2>甲栏 · 正式班产</h2>
+        <p class="muted">仅本班标定章落齐后可写；未标定不得在此增行。</p>
+        <div id="formal-list"></div>
+      </div>
+      <div class="card">
+        <h2>乙栏 · 影子班产匣</h2>
+        <p class="muted">未标定却记络交班产一律落此，齐套后原子升正。</p>
+        <div id="shadow-list"></div>
+        <form id="promote-form" class="inline" style="margin-top:12px;">
+          <label>影子班产 ID（升正）</label><input name="yield_id" type="number" required />
+          <label>标定回执班次</label>
+          <select name="seal_shift_code">
+            <option>甲班</option><option>乙班</option><option>丙班</option>
+            <option>丁班</option><option selected>戊班</option>
+          </select>
+          <label>标定回执列</label>
+          <select name="seal_lane">
+            <option>甲列</option><option>乙列</option><option>丙列</option>
+            <option>丁列</option><option selected>戊列</option><option>己列</option>
+          </select>
+          <button class="btn" type="submit">原子迁入正式栏</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

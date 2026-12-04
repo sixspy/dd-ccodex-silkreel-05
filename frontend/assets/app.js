@@ -193,6 +193,26 @@
           );
         });
       }
+      const spKpi = document.getElementById("spindle-kpi");
+      if (spKpi && data.spindle_yield) {
+        spKpi.innerHTML = "";
+        const sy = data.spindle_yield;
+        [
+          ["正式班产（甲栏）", sy.formal_count + " 笔 / " + sy.formal_kg + " kg", true],
+          ["影子班产匣（乙栏）", sy.shadow_count + " 笔 / " + sy.shadow_kg + " kg", false],
+        ].forEach(([label, num, ok]) => {
+          spKpi.appendChild(
+            el("div", { className: "kpi" }, [
+              el("div", {
+                className: "num",
+                text: String(num),
+                style: ok ? "" : "color:var(--gold);",
+              }),
+              el("div", { className: "muted", text: label }),
+            ])
+          );
+        });
+      }
       if (pipe) {
         pipe.innerHTML = "";
         (data.pipeline || []).forEach((p) => {
@@ -499,8 +519,284 @@
     reload();
   }
 
-  function markNav() {
-    const path = window.location.pathname.split("/").pop() || "";
+  // ---------- silkreel-05：小箴标定页 ----------
+  async function spindleCalPage() {
+    if (!requireAuth()) return;
+    paintUserBar();
+    loadMetaStepbar();
+    const err = document.getElementById("page-err");
+    const spindleList = document.getElementById("spindle-list");
+    const calList = document.getElementById("cal-list");
+
+    async function reload() {
+      try {
+        const spindles = await api("/api/spindles");
+        if (spindleList) {
+          spindleList.innerHTML = "";
+          spindleList.appendChild(
+            renderTable(
+              [
+                { key: "id", label: "ID" },
+                { key: "spindle_code", label: "小箴编号" },
+                { key: "shift_code", label: "班次" },
+                { key: "lane", label: "缫丝列" },
+                { key: "status", label: "状态" },
+              ],
+              spindles
+            )
+          );
+        }
+        const cals = await api("/api/spindle-calibrations");
+        if (calList) {
+          calList.innerHTML = "";
+          calList.appendChild(
+            renderTable(
+              [
+                { key: "id", label: "ID" },
+                { key: "spindle_code", label: "小箴" },
+                { key: "shift_code", label: "标定班次" },
+                { key: "lane", label: "列" },
+                { key: "measured_rpm", label: "实测rpm" },
+                { key: "seal_token", label: "标定章" },
+              ],
+              cals.rows
+            )
+          );
+        }
+      } catch (e) {
+        flash(err, e.message, "err");
+      }
+    }
+
+    const spForm = document.getElementById("spindle-form");
+    if (spForm) {
+      spForm.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(spForm);
+        try {
+          await api("/api/spindles", {
+            method: "POST",
+            body: {
+              spindle_code: fd.get("spindle_code"),
+              shift_code: fd.get("shift_code"),
+              lane: fd.get("lane"),
+            },
+          });
+          spForm.reset();
+          reload();
+        } catch (e) {
+          flash(err, e.message, "err");
+        }
+      });
+    }
+    const calForm = document.getElementById("cal-form");
+    if (calForm) {
+      calForm.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(calForm);
+        try {
+          await api("/api/spindle-calibrations", {
+            method: "POST",
+            body: {
+              spindle_id: parseInt(fd.get("spindle_id"), 10),
+              shift_code: fd.get("shift_code"),
+              lane: fd.get("lane"),
+              measured_rpm: parseFloat(fd.get("measured_rpm")),
+              nominal_rpm: parseFloat(fd.get("nominal_rpm")),
+            },
+          });
+          calForm.reset();
+          reload();
+        } catch (e) {
+          flash(err, e.message, "err");
+        }
+      });
+    }
+    reload();
+  }
+
+  // ---------- silkreel-05：络交班产页（甲乙分栏，禁止假绿） ----------
+  async function spindleYieldPage() {
+    if (!requireAuth()) return;
+    paintUserBar();
+    loadMetaStepbar();
+    const err = document.getElementById("page-err");
+    const boardList = document.getElementById("board-list");
+    const formalList = document.getElementById("formal-list");
+    const shadowList = document.getElementById("shadow-list");
+
+    async function reload() {
+      try {
+        const board = await api("/api/spindle-yields/board");
+        if (boardList) {
+          boardList.innerHTML = "";
+          boardList.appendChild(
+            renderTable(
+              [
+                { key: "spindle_id", label: "小箴ID" },
+                { key: "spindle_code", label: "编号" },
+                { key: "shift_code", label: "班次" },
+                { key: "lane", label: "列" },
+                {
+                  key: "formal_recordable",
+                  label: "正式可记",
+                  render: (r) => (r.formal_recordable ? "可记（绿）" : "禁记（红）"),
+                },
+                { key: "seal_token", label: "本班标定章" },
+                { key: "status_text", label: "口径" },
+              ],
+              board.rows
+            )
+          );
+        }
+        if (formalList) {
+          formalList.innerHTML = "";
+          formalList.appendChild(
+            renderTable(
+              [
+                { key: "id", label: "ID" },
+                { key: "yield_code", label: "班产号" },
+                { key: "shift_code", label: "班次" },
+                { key: "skein_count", label: "丝绞数" },
+                { key: "net_kg", label: "净重kg" },
+                { key: "cal_seal_token", label: "标定章" },
+              ],
+              board.formal.rows
+            )
+          );
+        }
+        if (shadowList) {
+          shadowList.innerHTML = "";
+          shadowList.appendChild(
+            renderTable(
+              [
+                { key: "id", label: "ID" },
+                { key: "yield_code", label: "班产号" },
+                { key: "shift_code", label: "班次" },
+                { key: "skein_count", label: "丝绞数" },
+                { key: "net_kg", label: "净重kg" },
+                { key: "reason", label: "入匣原因" },
+              ],
+              board.shadow.rows
+            )
+          );
+        }
+      } catch (e) {
+        flash(err, e.message, "err");
+      }
+    }
+
+    const yForm = document.getElementById("yield-form");
+    if (yForm) {
+      yForm.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(yForm);
+        try {
+          const r = await api("/api/spindle-yields", {
+            method: "POST",
+            body: {
+              yield_code: fd.get("yield_code"),
+              shift_code: fd.get("shift_code"),
+              spindle_id: parseInt(fd.get("spindle_id"), 10),
+              skein_count: parseInt(fd.get("skein_count"), 10),
+              net_kg: parseFloat(fd.get("net_kg")),
+            },
+          });
+          flash(
+            err,
+            r.is_shadow ? "已入影子班产匣：" + r.reason : "已记正式班产",
+            "ok"
+          );
+          yForm.reset();
+          reload();
+        } catch (e) {
+          flash(err, e.message, "err");
+        }
+      });
+    }
+    const pForm = document.getElementById("promote-form");
+    if (pForm) {
+      pForm.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(pForm);
+        const id = parseInt(fd.get("yield_id"), 10);
+        try {
+          await api("/api/spindle-yields/" + id + "/promote", {
+            method: "POST",
+            body: {
+              seal_shift_code: fd.get("seal_shift_code"),
+              seal_lane: fd.get("seal_lane"),
+            },
+          });
+          flash(err, "影子班产已原子迁入正式栏", "ok");
+          reload();
+        } catch (e) {
+          flash(err, e.message, "err");
+        }
+      });
+    }
+    reload();
+  }
+
+  // ---------- silkreel-05：筒管页 ----------
+  async function bobbinPage() {
+    if (!requireAuth()) return;
+    paintUserBar();
+    loadMetaStepbar();
+    const err = document.getElementById("page-err");
+    const list = document.getElementById("spool-list");
+    async function reload() {
+      try {
+        const rows = await api("/api/spools");
+        if (list) {
+          list.innerHTML = "";
+          list.appendChild(
+            renderTable(
+              [
+                { key: "id", label: "ID" },
+                { key: "spool_code", label: "筒管号" },
+                { key: "session_code", label: "场次" },
+                { key: "net_g", label: "净重g" },
+                { key: "length_m", label: "计长m" },
+                { key: "status", label: "状态" },
+              ],
+              rows
+            )
+          );
+        }
+      } catch (e) {
+        flash(err, e.message, "err");
+      }
+    }
+    const form = document.getElementById("spool-form");
+    if (form) {
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(form);
+        const curveRaw = fd.get("curve_id");
+        try {
+          await api("/api/spools", {
+            method: "POST",
+            body: {
+              spool_code: fd.get("spool_code"),
+              session_id: parseInt(fd.get("session_id"), 10),
+              curve_id: curveRaw ? parseInt(curveRaw, 10) : null,
+              gross_g: parseFloat(fd.get("gross_g")),
+              tare_g: parseFloat(fd.get("tare_g")),
+              length_m: parseFloat(fd.get("length_m")),
+            },
+          });
+          form.reset();
+          reload();
+        } catch (e) {
+          flash(err, e.message, "err");
+        }
+      });
+    }
+    reload();
+  }
+
+  function markNav() {    const path = window.location.pathname.split("/").pop() || "";
     document.querySelectorAll(".hnav a").forEach((a) => {
       const href = a.getAttribute("href") || "";
       if (href.endsWith(path)) a.classList.add("active");
@@ -516,4 +812,7 @@
   else if (page === "denier") denierPage();
   else if (page === "skein") skeinPage();
   else if (page === "stubs") stubsPage();
+  else if (page === "spindle-cal") spindleCalPage();
+  else if (page === "spindle-yield") spindleYieldPage();
+  else if (page === "bobbin") bobbinPage();
 })();
